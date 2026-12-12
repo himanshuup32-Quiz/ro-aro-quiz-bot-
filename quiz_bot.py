@@ -21,9 +21,32 @@ def get_latest_news():
     except Exception:
         return "भारत और उत्तर प्रदेश से जुड़ी आज की प्रमुख समसामयिक घटनाएं"
 
+def get_working_model():
+    url = f"https://generativelanguage.googleapis.com/v1beta/models?key={GEMINI_API_KEY}"
+    resp = requests.get(url, timeout=20)
+    resp.raise_for_status()
+    models = resp.json().get("models", [])
+    preferred = [
+        "models/gemini-2.5-flash",
+        "models/gemini-2.0-flash",
+        "models/gemini-1.5-flash",
+        "models/gemini-1.5-pro",
+    ]
+    available = {
+        m["name"] for m in models
+        if "generateContent" in m.get("supportedGenerationMethods", [])
+    }
+    for p in preferred:
+        if p in available:
+            return p
+    for name in available:
+        if "gemini" in name:
+            return name
+    raise RuntimeError("कोई उपयुक्त Gemini मॉडल उपलब्ध नहीं मिला।")
+
 def generate_quizzes(quiz_type):
     day_name = datetime.now().strftime("%A")
-    
+
     if quiz_type == "hindi":
         topic = "UPPSC RO/ARO सामान्य हिंदी (विलोम, पर्यायवाची, तत्सम-तद्भव, अनेक शब्दों के एक शब्द, विशेष्य-विशेषण, वर्तनी शुद्धि)"
         extra = f"आज {day_name} है, इसलिए रोज़ से अलग और नए PYQ स्तर के प्रश्न बनाएं।"
@@ -38,7 +61,7 @@ def generate_quizzes(quiz_type):
     prompt = f"""
     आप UPPSC RO/ARO परीक्षा के विशेषज्ञ हैं। {topic} पर 7 बेहतरीन MCQ प्रश्न हिंदी में बनाएं।
     {extra}
-    
+
     नियम:
     1. प्रश्न 250 अक्षरों से कम हो।
     2. हर प्रश्न के ठीक 4 विकल्प हों और हर विकल्प 90 अक्षरों से कम हो।
@@ -54,7 +77,8 @@ def generate_quizzes(quiz_type):
     ]
     """
 
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key={GEMINI_API_KEY}"
+    model_name = get_working_model()
+    url = f"https://generativelanguage.googleapis.com/v1beta/{model_name}:generateContent?key={GEMINI_API_KEY}"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"responseMimeType": "application/json"}
