@@ -1,0 +1,47 @@
+name: Daily RO/ARO Quiz Bot
+
+on:
+  schedule:
+    # Subah 8:00 AM IST (Hindi)
+    - cron: '30 2 * * *'
+    # Dopahar 2:00 PM IST (GS)
+    - cron: '30 8 * * *'
+    # Shaam 7:00 PM IST (Current Affairs)
+    - cron: '30 13 * * *'
+  workflow_dispatch:
+    inputs:
+      quiz_type:
+        description: 'Quiz Type (hindi / gs / ca)'
+        required: true
+        default: 'hindi'
+
+jobs:
+  run-quiz:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install requests
+        run: pip install requests
+
+      - name: Run Quiz Bot
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          CHANNEL_ID: ${{ secrets.CHANNEL_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ "${{ github.event_name }}" == "workflow_dispatch" ]; then
+            python quiz_bot.py ${{ github.event.inputs.quiz_type }}
+          elif [ "${{ github.event.schedule }}" == "30 2 * * *" ]; then
+            python quiz_bot.py hindi
+          elif [ "${{ github.event.schedule }}" == "30 8 * * *" ]; then
+            python quiz_bot.py gs
+          else
+            python quiz_bot.py ca
+          fi
