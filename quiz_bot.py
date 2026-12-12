@@ -11,6 +11,7 @@ CHANNEL_ID = os.environ["CHANNEL_ID"]
 GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 QUIZ_TYPE = sys.argv[1] if len(sys.argv) > 1 else "hindi"
 
+
 def get_latest_news():
     try:
         url = "https://news.google.com/rss?hl=hi&gl=IN&ceid=IN:hi"
@@ -21,27 +22,29 @@ def get_latest_news():
     except Exception:
         return "भारत और उत्तर प्रदेश से जुड़ी आज की प्रमुख समसामयिक घटनाएं"
 
+
 def get_working_model():
     url = f"https://generativelanguage.googleapis.com/v1beta/models?key={GEMINI_API_KEY}"
     resp = requests.get(url, timeout=20)
     resp.raise_for_status()
     models = resp.json().get("models", [])
-    available = {
-        m["name"] for m in models
+    available = [
+        m["name"]
+        for m in models
         if "generateContent" in m.get("supportedGenerationMethods", [])
-    }
-    for p in [
-        "models/gemini-2.5-flash",
-        "models/gemini-2.0-flash",
-        "models/gemini-1.5-flash",
-        "models/gemini-1.5-pro",
-    ]:
+    ]
+    print("Available models:", available)
+
+    for p in ["models/gemini-2.0-flash", "models/gemini-1.5-flash", "models/gemini-1.5-pro"]:
         if p in available:
             return p
-    for name in sorted(available):
-        if "gemini" in name:
+
+    for name in available:
+        if "gemini" in name and "2.5-flash" not in name:
             return name
-    raise RuntimeError(f"कोई Gemini मॉडल नहीं मिला। उपलब्ध: {sorted(available)}")
+
+    raise RuntimeError(f"कोई अन्य Gemini मॉडल नहीं मिला। उपलब्ध: {available}")
+
 
 def generate_quizzes(quiz_type):
     day_name = datetime.now().strftime("%A")
@@ -78,32 +81,28 @@ def generate_quizzes(quiz_type):
 
     model_name = get_working_model()
     print("Using model:", model_name)
-    url = f"https://generativelanguage.googleapis.com/v1beta/{model_name}:generateContent?key={GEMINI_API_KEY}"
+    clean_model = model_name.replace("models/", "", 1)
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{clean_model}:generateContent?key={GEMINI_API_KEY}"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"responseMimeType": "application/json"}
+        "generationConfig": {"responseMimeType": "application/json"},
     }
     resp = requests.post(url, json=payload, timeout=60)
     resp.raise_for_status()
-    text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
-    return json.loads(text)
+    data = resp.json()
+    text = data["candidates"][0]["content"]["parts"][0]["text"]
+    parsed = json.loads(text)
+    if isinstance(parsed, dict) and "quizzes" in parsed:
+        return parsed["quizzes"]
+    return parsed
+
 
 def send_telegram_poll(q):
     url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendPoll"
+    correct_idx = q.get("correct_index", q.get("correct_option_id", 0))
     payload = {
         "chat_id": CHANNEL_ID,
-        "question": q["question"][:295],
-        "options": json.dumps([opt[:95] for opt in q["options"][:4]]),
+        "question": str(q["question"])[:295],
+        "options": json.dumps([str(opt)[:95] for opt in q["options"][:4]]),
         "type": "quiz",
-        "correct_option_id": int(q["correct_index"]),
-        "explanation": q.get("explanation", "")[:195],
-        "is_anonymous": True
-    }
-    r = requests.post(url, data=payload, timeout=15)
-    print(r.status_code, r.text)
-
-if __name__ == "__main__":
-    quizzes = generate_quizzes(QUIZ_TYPE)
-    for q in quizzes:
-        send_telegram_poll(q)
-        time.sleep(3)
+        "correct_option_id":
