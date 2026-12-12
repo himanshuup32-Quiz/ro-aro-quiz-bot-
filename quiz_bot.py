@@ -105,4 +105,16 @@ def send_telegram_poll(q):
         "question": str(q["question"])[:295],
         "options": json.dumps([str(opt)[:95] for opt in q["options"][:4]]),
         "type": "quiz",
-        "correct_option_id":
+        "correct_option_id": int(correct_idx),
+        "explanation": str(q.get("explanation", ""))[:195],
+        "is_anonymous": True,
+    }
+    r = requests.post(url, data=payload, timeout=15)
+    print(r.status_code, r.text)
+
+
+if __name__ == "__main__":
+    quizzes = generate_quizzes(QUIZ_TYPE)
+    for q in quizzes:
+        send_telegram_poll(q)
+        time.sleep(3)
