@@ -107,6 +107,7 @@ def send_telegram_poll(q):
 
 if __name__ == "__main__":
     quizzes = generate_quizzes(QUIZ_TYPE)
-    for q in quizzes:
+    for i, q in enumerate(quizzes, start=1):
         send_telegram_poll(q)
-        time.sleep(3)
+        if i < len(quizzes):
+            time.sleep(20)
