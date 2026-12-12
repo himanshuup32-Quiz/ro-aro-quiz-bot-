@@ -26,23 +26,22 @@ def get_working_model():
     resp = requests.get(url, timeout=20)
     resp.raise_for_status()
     models = resp.json().get("models", [])
-    preferred = [
-        "models/gemini-2.5-flash",
-        "models/gemini-2.0-flash",
-        "models/gemini-1.5-flash",
-        "models/gemini-1.5-pro",
-    ]
     available = {
         m["name"] for m in models
         if "generateContent" in m.get("supportedGenerationMethods", [])
     }
-    for p in preferred:
+    for p in [
+        "models/gemini-2.5-flash",
+        "models/gemini-2.0-flash",
+        "models/gemini-1.5-flash",
+        "models/gemini-1.5-pro",
+    ]:
         if p in available:
             return p
-    for name in available:
+    for name in sorted(available):
         if "gemini" in name:
             return name
-    raise RuntimeError("कोई उपयुक्त Gemini मॉडल उपलब्ध नहीं मिला।")
+    raise RuntimeError(f"कोई Gemini मॉडल नहीं मिला। उपलब्ध: {sorted(available)}")
 
 def generate_quizzes(quiz_type):
     day_name = datetime.now().strftime("%A")
@@ -78,6 +77,7 @@ def generate_quizzes(quiz_type):
     """
 
     model_name = get_working_model()
+    print("Using model:", model_name)
     url = f"https://generativelanguage.googleapis.com/v1beta/{model_name}:generateContent?key={GEMINI_API_KEY}"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
