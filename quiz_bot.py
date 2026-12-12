@@ -105,9 +105,51 @@ def send_telegram_poll(q):
     print(res.status_code, res.text)
 
 
+def send_telegram_message(text):
+    url = f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage"
+    payload = {
+        "chat_id": CHANNEL_ID,
+        "text": text,
+        "parse_mode": "HTML",
+    }
+    res = requests.post(url, data=payload, timeout=15)
+    print("Message status:", res.status_code, res.text)
+
+
 if __name__ == "__main__":
     quizzes = generate_quizzes(QUIZ_TYPE)
+
+    topic_label = {
+        "hindi": "सामान्य हिंदी",
+        "gs": "सामान्य अध्ययन (GS)",
+        "ca": "करंट अफेयर्स",
+    }.get(QUIZ_TYPE, QUIZ_TYPE.upper())
+
+    whatsapp_url = "https://whatsapp.com/channel/0029VbCRI3SAjPXKLm5rY31j"
+
+    # 1. क्विज़ शुरू होने से पहले का मैसेज
+    start_msg = (
+        f"🚀 <b>{topic_label} क्विज़ शुरू होने जा रहा है!</b>\n"
+        f"कुल प्रश्न: <b>{len(quizzes)}</b> | हर पोल के बीच <b>20 सेकंड</b> का अंतर रहेगा।\n"
+        f"सभी साथी ध्यान से अटेम्प्ट करें और व्याख्या पढ़ें।\n\n"
+        f"📲 WhatsApp चैनल: <a href='{whatsapp_url}'>Exam Junction 360°</a>\n"
+        f"🔔 <b>Exam Junction 360°</b>"
+    )
+    send_telegram_message(start_msg)
+    time.sleep(5)
+
+    # 2. सभी पोल्स भेजना (हर पोल के बीच 20 सेकंड का गैप)
     for i, q in enumerate(quizzes, start=1):
         send_telegram_poll(q)
         if i < len(quizzes):
             time.sleep(20)
+
+    # 3. क्विज़ खत्म होने के बाद का मैसेज
+    end_msg = (
+        f"✅ <b>आज का {topic_label} क्विज़ पूरा हुआ!</b>\n"
+        f"गलत हुए प्रश्नों की व्याख्या दोबारा पढ़ें और मुख्य बिंदु नोट कर लें।\n"
+        f"अगले सेशन में फिर मिलते हैं!\n\n"
+        f"📲 WhatsApp चैनल: <a href='{whatsapp_url}'>Exam Junction 360°</a>\n"
+        f"🔔 <b>Exam Junction 360°</b>"
+    )
+    send_telegram_message(end_msg)
