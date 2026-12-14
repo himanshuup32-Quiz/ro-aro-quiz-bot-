@@ -44,7 +44,7 @@ def call_gemini(prompt):
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"responseMimeType": "application/json"},
         }
-                try:
+        try:
             resp = requests.post(gen_url, json=payload, timeout=120)
         except requests.exceptions.Timeout:
             last_err = f"{model_name} -> Read timeout (120s)"
