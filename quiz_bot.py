@@ -44,7 +44,13 @@ def call_gemini(prompt):
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {"responseMimeType": "application/json"},
         }
-        resp = requests.post(gen_url, json=payload, timeout=60)
+                try:
+            resp = requests.post(gen_url, json=payload, timeout=120)
+        except requests.exceptions.Timeout:
+            last_err = f"{model_name} -> Read timeout (120s)"
+            print("Timeout on model, skipping:", last_err)
+            continue
+
         if resp.status_code == 200:
             print("Working model used:", model_name)
             return resp.json()["candidates"][0]["content"]["parts"][0]["text"]
